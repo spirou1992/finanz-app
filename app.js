@@ -85,11 +85,19 @@ function parseCSV(text) {
 }
 
 /* ---------- GitHub-API ---------- */
+async function fetchMitRetry(url, init) { // v1.5: bei Netzwerk-TypeError (sporadisch auf Mobilgeraeten) 1x wiederholen
+  try { return await fetch(url, init); }
+  catch (e) { if (e instanceof TypeError) return await fetch(url, init); throw e; }
+}
 async function ghFetch(path, opts = {}) {
   const token = getToken();
   if (!token) throw new Error("Kein Token gespeichert.");
   const headers = Object.assign({}, HEADERS_JSON, { "Authorization": "Bearer " + token }, opts.headers || {});
-  const res = await fetch(API + path, { method: opts.method || "GET", headers, body: opts.body || undefined });
+  // v1.5: KEIN ?t=Date.now()-Cache-Buster mehr an API-URLs! Er machte jede URL einzigartig
+  // => GitHub-CORS-Preflight (OPTIONS) musste jedes Mal neu aufs Netz, und genau der schlug
+  // auf dem Geraet fehl (Ebene 3 mit stabiler URL + gecachtem Preflight ging durch).
+  // cache:"no-store" ersetzt den Buster: keine HTTP-Cache-Antworten, aber Preflight bleibt gecacht.
+  const res = await fetchMitRetry(API + path, { method: opts.method || "GET", headers, cache: "no-store", body: opts.body || undefined });
   if (res.status === 409 || res.status === 422) throw new Error("Konflikt: Datei wurde kurz zuvor geändert. Nochmal versuchen.");
   if (!res.ok) {
     let msg = "GitHub-Fehler " + res.status;
@@ -105,14 +113,14 @@ function b64ToText(b64) {
   return new TextDecoder("utf-8").decode(bytes);
 }
 async function holeCSV(jahr) {
-  const pfad = `contents/buchungen-${jahr}.csv?ref=${BRANCH}&t=${Date.now()}`;
+  const pfad = `contents/buchungen-${jahr}.csv?ref=${BRANCH}`;
   const j = await ghFetch(pfad);
   const text = j.content ? b64ToText(j.content) : "";
   return { sha: j.sha, zeilen: parseCSV(text), roh: text };
 }
 async function schreibeCSV(jahr, zeile) {
   const pfad = `contents/buchungen-${jahr}.csv`;
-  const j = await ghFetch(pfad + `?ref=${BRANCH}&t=${Date.now()}`);
+  const j = await ghFetch(pfad + `?ref=${BRANCH}`);
   let text = j.content ? b64ToText(j.content) : "";
   if (text && !text.endsWith("\r\n")) text += "\r\n";
   text += zeile + "\r\n";
@@ -272,7 +280,7 @@ async function netzwerkTest() {
   } catch (e) { erg.push("3) API mit Token: FEHLER " + e.message); }
   try {
     const { zeilen } = await holeCSV(new Date().getFullYear());
-    erg.push("4) Statistik-Pfad (ghFetch, v1.4): OK, " + zeilen.length + " Zeilen geladen");
+    erg.push("4) Statistik-Pfad (ghFetch, v1.5 ohne URL-Buster): OK, " + zeilen.length + " Zeilen geladen");
   } catch (e) { erg.push("4) Statistik-Pfad (ghFetch): FEHLER [" + (e.name || "?") + "] " + e.message); }
   const text = "🔍 " + erg.join("  ||  ");
   $("status").textContent = text;
