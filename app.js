@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const APP_VERSION = "v1.7"; // wird im Header + Netzwerk-Test angezeigt, damit immer klar ist, WELCHER Code laeuft
+const APP_VERSION = "v1.8"; // wird im Header + Netzwerk-Test angezeigt, damit immer klar ist, WELCHER Code laeuft
 const REPO_OWNER = "spirou1992";
 const REPO_NAME = "finanztracker";
 const BRANCH = "main";
@@ -196,9 +196,9 @@ async function refreshStats() {
     const kw = kennzahl(zeilen);
     const h = heuteSumme(zeilen);
     $("kw-summe").textContent = kw.toFixed(2).replace(".", ",") + " €";
-    const rest = Math.max(0, 250 - kw);
+    const rest = Math.max(0, 200 - kw); // v1.8: Basis-Ziel 200 EUR/Woche (Lukas, 02.12.)
     $("kw-rest").textContent = rest.toFixed(2).replace(".", ",") + " €";
-    $("kw-status").textContent = kw <= 200 ? "🟢 im 200er-Ziel" : kw <= 220 ? "🟡 im 220er-Ziel" : kw <= 250 ? "🟠 im 250er-Ziel" : "🔴 über Budget";
+    $("kw-status").textContent = kw <= 200 ? "🟢 im Ziel" : kw <= 220 ? "🟡 leicht drüber (220)" : kw <= 250 ? "🟠 deutlich drüber (250)" : "🔴 über Budget";
     $("heute-summe").textContent = h.sum.toFixed(2).replace(".", ",") + " €";
     const ul = $("heute-liste"); ul.innerHTML = "";
     for (const z of h.items.slice(-8).reverse()) {
