@@ -268,7 +268,7 @@ function tokenLoeschen() { localStorage.removeItem(localStorageKey("token")); lo
 function zeigeApp() { $("setup").hidden = true; $("app").hidden = false; zeigeQueue(); refreshStats(); }
 
 /* ---------- Start ---------- */
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   // Formular vorbefüllen
   $("datum").value = new Date().toISOString().slice(0, 10);
   const dl = $("name-vorschlaege");
