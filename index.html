@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d5c3f">
+<title>Finanz-Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230d5c3f'/><text y='68' x='50' font-size='55' text-anchor='middle' fill='white'>€</text></svg>">
+<style>
+  :root { --gruen: #0d5c3f; --hell: #e8f3ee; --rot: #b3402a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: var(--hell); color: #222; padding-bottom: 2rem; }
+  header { background: var(--gruen); color: #fff; padding: 0.8rem 1rem; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 1.05rem; margin: 0; display: flex; justify-content: space-between; align-items: center; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 0.8rem; }
+  label { display: block; font-size: 0.8rem; color: #555; margin: 0.7rem 0 0.2rem; }
+  input, select { width: 100%; font-size: 1.05rem; padding: 0.65rem; border: 1px solid #bbb; border-radius: 10px; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--gruen); }
+  #betrag { font-size: 1.6rem; font-weight: 700; text-align: center; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  .dreifach { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; }
+  button { font-size: 1.05rem; padding: 0.75rem; border-radius: 12px; border: 0; cursor: pointer; width: 100%; margin-top: 0.6rem; font-weight: 600; }
+  .primary { background: var(--gruen); color: #fff; }
+  .secondary { background: #fff; border: 1px solid var(--gruen); color: var(--gruen); }
+  #status { margin-top: 0.8rem; padding: 0.6rem; background: #fff; border-radius: 10px; font-size: 0.9rem; min-height: 1.2em; }
+  .karte { background: #fff; border-radius: 12px; padding: 0.8rem 1rem; margin-top: 0.8rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .karte h2 { font-size: 0.85rem; color: #666; margin: 0 0 0.4rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  .gross { font-size: 1.7rem; font-weight: 800; color: var(--gruen); }
+  .klein { font-size: 0.85rem; color: #555; margin-top: 0.2rem; }
+  #heute-liste { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.88rem; }
+  #heute-liste li { margin: 0.15rem 0; }
+  .pfeil { font-size: 0.7rem; float: right; opacity: 0.7; }
+  #setup .hinweis { font-size: 0.85rem; color: #555; line-height: 1.45; }
+  #setup a { color: var(--gruen); }
+  .error { color: var(--rot); }
+  .badge { background: #ffd54d; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.75rem; color: #5b4400; }
+</style>
+</head>
+<body>
+<header>
+  <h1>💶 Finanz-Tracker <span><span class="badge" id="queue-count" hidden></span></span></h1>
+</header>
+
+<!-- Setup: nur beim ersten Öffnen -->
+<section id="setup" hidden>
+  <div class="wrap">
+    <div class="karte">
+      <h2>Erstes Mal auf diesem Gerät</h2>
+      <p class="hinweis">Erstelle einen <b>eigenen</b> fine-grained Token für <i>dieses</i> Gerät (z. B. „Finanz-App Handy" bzw. „Finanz-App Tablet"):<br>
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">github.com → Token erstellen</a> →
+      Repository access: <b>Only select repositories → finanztracker</b> → Permissions: <b>Contents: Read and write</b> (nichts anderes) → Generate.</p>
+      <label for="token-input">Token (github_pat_…)</label>
+      <input id="token-input" type="password" autocomplete="off" placeholder="github_pat_…" autocapitalize="off" autocorrect="off">
+      <button class="primary" id="btn-token-save">Speichern &amp; prüfen</button>
+      <p id="token-status" class="hinweis error"></p>
+    </div>
+  </div>
+</section>
+
+<!-- Haupt-App -->
+<section id="app" hidden>
+  <div class="wrap">
+    <div class="karte">
+      <h2>Neue Buchung</h2>
+      <label for="betrag">Betrag (€)</label>
+      <input id="betrag" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      <label for="name">Wo / wofür</label>
+      <input id="name" list="name-vorschlaege" placeholder="z. B. Rewe, Picnic, Tierarzt …" autocapitalize="sentences">
+      <datalist id="name-vorschlaege"></datalist>
+      <div class="row">
+        <div>
+          <label for="datum">Datum</label>
+          <input id="datum" type="date">
+        </div>
+        <div>
+          <label for="art">Art</label>
+          <select id="art"></select>
+        </div>
+      </div>
+      <div class="dreifach">
+        <div>
+          <label for="kategorie">Kategorie</label>
+          <select id="kategorie"></select>
+        </div>
+        <div>
+          <label for="konto">Konto</label>
+          <select id="konto"></select>
+        </div>
+        <div></div>
+      </div>
+      <button class="primary" id="btn-buchen">✅ Buchen &amp; synchronisieren</button>
+      <button class="secondary" id="btn-offline">💾 Nur offline speichern</button>
+    </div>
+
+    <div class="karte">
+      <h2>Wochenbudget <span class="pfeil">Lebensmittel · Drogerie · Katzen · Auto laden · Essen gehen</span></h2>
+      <div class="gross" id="kw-summe">…</div>
+      <div class="klein">Rest vom 250-€-Ziel: <b id="kw-rest">…</b> · <span id="kw-status"></span></div>
+    </div>
+
+    <div class="karte">
+      <h2>Heute gebucht</h2>
+      <div class="klein">Summe heute: <b id="heute-summe">…</b></div>
+      <ul id="heute-liste"></ul>
+    </div>
+
+    <div class="karte">
+      <button class="secondary" id="btn-sync">🔄 Offline-Einträge jetzt senden</button>
+      <button class="secondary" id="btn-token-del" style="font-size:0.8rem">Token auf diesem Gerät löschen</button>
+    </div>
+
+    <div id="status"></div>
+  </div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
