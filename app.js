@@ -8,7 +8,7 @@ const REPO_OWNER = "spirou1992";
 const REPO_NAME = "finanztracker";
 const BRANCH = "main";
 const API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`;
-const HEADERS_JSON = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+const HEADERS_JSON = { "Accept": "application/vnd.github+json" }; // v1.4: X-GitHub-Api-Version entfernt (fehlt in GitHubs CORS-Allow-Headers => Preflight schlaegt fehl => "Failed to fetch")
 
 const KATEGORIEN = [
   "", "Lebensmittel", "Drogerie", "Katzen", "Auto laden", "Essen gehen", "Charlie",
@@ -194,7 +194,7 @@ async function refreshStats() {
   } catch (e) {
     const online = navigator.onLine ? "online" : "OFFLINE";
     const typ = (e instanceof TypeError) ? "Netzwerk/CORS-Problem" : "API-Fehler";
-    $("status").textContent = "⚠️ " + typ + " (" + online + "): " + e.message;
+    $("status").textContent = "⚠️ " + typ + " (" + online + ") [" + (e.name || "?") + "]: " + e.message;
     $("kw-summe").textContent = "–";
     $("kw-rest").textContent = "–";
     $("kw-status").textContent = "Statistik nicht geladen – Statistik-Aktualisieren-Button unten versuchen";
@@ -270,6 +270,10 @@ async function netzwerkTest() {
     });
     erg.push("3) API mit Token: HTTP " + r.status + (r.ok ? " = OK!" : " = FEHLER (Token/Rechte?)"));
   } catch (e) { erg.push("3) API mit Token: FEHLER " + e.message); }
+  try {
+    const { zeilen } = await holeCSV(new Date().getFullYear());
+    erg.push("4) Statistik-Pfad (ghFetch, v1.4): OK, " + zeilen.length + " Zeilen geladen");
+  } catch (e) { erg.push("4) Statistik-Pfad (ghFetch): FEHLER [" + (e.name || "?") + "] " + e.message); }
   const text = "🔍 " + erg.join("  ||  ");
   $("status").textContent = text;
   alert(text);
