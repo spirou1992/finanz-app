@@ -191,7 +191,16 @@ async function refreshStats() {
       li.textContent = `${z[0]}: ${z[1]} € (${z[4] || "ohne Kat."}, ${z[5]})`;
       ul.appendChild(li);
     }
-  } catch (e) { $("status").textContent = "Achtung: " + e.message; }
+  } catch (e) {
+    const online = navigator.onLine ? "online" : "OFFLINE";
+    const typ = (e instanceof TypeError) ? "Netzwerk/CORS-Problem" : "API-Fehler";
+    $("status").textContent = "⚠️ " + typ + " (" + online + "): " + e.message;
+    $("kw-summe").textContent = "–";
+    $("kw-rest").textContent = "–";
+    $("kw-status").textContent = "Statistik nicht geladen – Statistik-Aktualisieren-Button unten versuchen";
+    $("heute-summe").textContent = "–";
+    $("heute-liste").innerHTML = "";
+  }
 }
 
 /* ---------- UI-Aktionen ---------- */
@@ -234,6 +243,17 @@ async function syncButton() {
   await refreshStats();
 }
 
+async function diagnose() {
+  const out = [];
+  out.push("Gerät " + (navigator.onLine ? "online" : "OFFLINE"));
+  try {
+    const r = await fetch("https://api.github.com/rate_limit", { headers: { "Accept": "application/vnd.github+json" } });
+    out.push("api.github.com erreichbar (HTTP " + r.status + ")");
+  } catch (e) { out.push("api.github.com NICHT erreichbar: " + e.message); }
+  out.push("Token gespeichert: " + (getToken() ? "ja" : "nein"));
+  return out.join(" | ");
+}
+
 async function tokenSpeichern() {
   const t = $("token-input").value.trim();
   if (!/^github_pat_[A-Za-z0-9_]{20,}$/.test(t)) { $("token-status").textContent = "❌ Sieht nicht nach einem fine-grained Token aus (github_pat_...)."; return; }
@@ -262,6 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-sync").addEventListener("click", syncButton);
   $("btn-token-save").addEventListener("click", tokenSpeichern);
   $("btn-token-del").addEventListener("click", tokenLoeschen);
+  $("btn-refresh").addEventListener("click", async () => { $("status").textContent = "Lade Statistik …"; await refreshStats(); });
   $("betrag").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("name").focus(); });
   $("name").addEventListener("keydown", (ev) => { if (ev.key === "Enter") buchen(true); });
   window.addEventListener("online", () => syncButton());
@@ -269,6 +290,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   zeigeQueue();
   if (getToken()) zeigeApp(); else $("setup").hidden = false;
+  $("status").textContent = "Diagnose: " + await diagnose().catch(e => "Diagnose fehlgeschlagen: " + e.message);
 
   // Service Worker registrieren (Voraussetzung für App-Installation + Offline-Shell)
   if ("serviceWorker" in navigator) {
