@@ -254,6 +254,28 @@ async function diagnose() {
   return out.join(" | ");
 }
 
+async function netzwerkTest() {
+  const erg = [];
+  try {
+    await fetch("./manifest.webmanifest?t=" + Date.now());
+    erg.push("1) Website (github.io): OK");
+  } catch (e) { erg.push("1) Website (github.io): FEHLER " + e.message); }
+  try {
+    const r = await fetch("https://api.github.com/rate_limit");
+    erg.push("2) api.github.com (ohne Token): OK, HTTP " + r.status);
+  } catch (e) { erg.push("2) api.github.com (ohne Token): FEHLER " + e.message); }
+  try {
+    const r = await fetch(API + "/contents/buchungen-" + new Date().getFullYear() + ".csv?ref=" + BRANCH, {
+      headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + getToken() }
+    });
+    erg.push("3) API mit Token: HTTP " + r.status + (r.ok ? " = OK!" : " = FEHLER (Token/Rechte?)"));
+  } catch (e) { erg.push("3) API mit Token: FEHLER " + e.message); }
+  const text = "🔍 " + erg.join("  ||  ");
+  $("status").textContent = text;
+  alert(text);
+  return text;
+}
+
 async function tokenSpeichern() {
   const t = $("token-input").value.trim();
   if (!/^github_pat_[A-Za-z0-9_]{20,}$/.test(t)) { $("token-status").textContent = "❌ Sieht nicht nach einem fine-grained Token aus (github_pat_...)."; return; }
@@ -283,6 +305,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-token-save").addEventListener("click", tokenSpeichern);
   $("btn-token-del").addEventListener("click", tokenLoeschen);
   $("btn-refresh").addEventListener("click", async () => { $("status").textContent = "Lade Statistik …"; await refreshStats(); });
+  $("btn-netztest").addEventListener("click", netzwerkTest);
   $("betrag").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("name").focus(); });
   $("name").addEventListener("keydown", (ev) => { if (ev.key === "Enter") buchen(true); });
   window.addEventListener("online", () => syncButton());
