@@ -93,6 +93,12 @@ async function ghFetch(path, opts = {}) {
   const token = getToken();
   if (!token) throw new Error("Kein Token gespeichert.");
   const headers = Object.assign({}, HEADERS_JSON, { "Authorization": "Bearer " + token }, opts.headers || {});
+  // v1.6: WURZELURSAELLE des "TypeError: Failed to fetch"!! holeCSV/schreibeCSV uebergaben
+  // "contents/..." OHNE fuehrenden Slash, API endet ohne Slash => URL wurde
+  // ".../finanztrackercontents/buchungen-2026.csv" = invalider Endpunkt => GitHub-Preflight
+  // ohne CORS-Header => fetch schlug fehl. Ebene 3 ("/contents/...") war deshalb gruen.
+  // Normalisierung hier, damit das kein Call-Pfad je wieder falsch bauen kann:
+  if (path.charAt(0) !== "/") path = "/" + path;
   // v1.5: KEIN ?t=Date.now()-Cache-Buster mehr an API-URLs! Er machte jede URL einzigartig
   // => GitHub-CORS-Preflight (OPTIONS) musste jedes Mal neu aufs Netz, und genau der schlug
   // auf dem Geraet fehl (Ebene 3 mit stabiler URL + gecachtem Preflight ging durch).
@@ -280,7 +286,7 @@ async function netzwerkTest() {
   } catch (e) { erg.push("3) API mit Token: FEHLER " + e.message); }
   try {
     const { zeilen } = await holeCSV(new Date().getFullYear());
-    erg.push("4) Statistik-Pfad (ghFetch, v1.5 ohne URL-Buster): OK, " + zeilen.length + " Zeilen geladen");
+    erg.push("4) Statistik-Pfad (ghFetch, v1.6 mit Slash-Fix): OK, " + zeilen.length + " Zeilen geladen");
   } catch (e) { erg.push("4) Statistik-Pfad (ghFetch): FEHLER [" + (e.name || "?") + "] " + e.message); }
   const text = "🔍 " + erg.join("  ||  ");
   $("status").textContent = text;
