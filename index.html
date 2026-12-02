@@ -39,7 +39,7 @@
 </head>
 <body>
 <header>
-  <h1>💶 Finanz-Tracker <span><span class="badge" id="queue-count" hidden></span></span></h1>
+  <h1>💶 Finanz-Tracker <span><span class="badge" id="app-version"></span> <span class="badge" id="queue-count" hidden></span></span></h1>
 </header>
 
 <!-- Setup: nur beim ersten Öffnen -->
@@ -107,8 +107,9 @@
 
     <div class="karte">
       <button class="secondary" id="btn-refresh">📊 Statistik aktualisieren</button>
-      <button class="secondary" id="btn-netztest">🔍 Netzwerk-Test (3 Ebenen)</button>
+      <button class="secondary" id="btn-netztest">🔍 Netzwerk-Test (5 Ebenen)</button>
       <button class="secondary" id="btn-sync">🔄 Offline-Einträge jetzt senden</button>
+      <button class="secondary" id="btn-reset" style="color:#b3402a">🧹 App-Cache &amp; Worker zurücksetzen (App startet neu)</button>
       <button class="secondary" id="btn-token-del" style="font-size:0.8rem">Token auf diesem Gerät löschen</button>
     </div>
 
@@ -116,6 +117,6 @@
   </div>
 </section>
 
-<script src="app.js?v=126"></script>
+<script src="app.js?v=127"></script>
 </body>
 </html>
