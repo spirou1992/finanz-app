@@ -269,4 +269,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   zeigeQueue();
   if (getToken()) zeigeApp(); else $("setup").hidden = false;
+
+  // Service Worker registrieren (Voraussetzung für App-Installation + Offline-Shell)
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
 });

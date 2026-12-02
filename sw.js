@@ -1,4 +1,4 @@
-const CACHE = "finanz-app-v1";
+const CACHE = "finanz-app-v2";
 const DATEIEN = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
@@ -9,9 +9,11 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.hostname === "api.github.com") return; // API niemals cachen
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((res) => {
+  if (e.request.method !== "GET") return;
+  // Netz zuerst (so kommen App-Updates sofort an), Cache nur als Offline-Fallback
+  e.respondWith(fetch(e.request).then((res) => {
     const kopie = res.clone();
-    caches.open(CACHE).then((c) => c.put(e.request, kopie));
+    caches.open(CACHE).then((c) => c.put(e.request, kopie)).catch(() => {});
     return res;
-  }).catch(() => r)));
+  }).catch(() => caches.match(e.request)));
 });
