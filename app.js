@@ -4,6 +4,7 @@
  */
 "use strict";
 
+const APP_VERSION = "v1.7"; // wird im Header + Netzwerk-Test angezeigt, damit immer klar ist, WELCHER Code laeuft
 const REPO_OWNER = "spirou1992";
 const REPO_NAME = "finanztracker";
 const BRANCH = "main";
@@ -269,29 +270,45 @@ async function diagnose() {
 }
 
 async function netzwerkTest() {
+  // v1.7: Die Varianten 3/4/5 nutzen alle DIESELBE URL und dieselben Header.
+  // Faellt nur eine davon durch, sehen wir exakt, welchen Unterschied das Geraet nicht vertraegt.
   const erg = [];
+  const stackVon = (e) => { let s = ""; try { s = String((e && e.stack) || "").split("\n").slice(0, 3).join(" | "); } catch (_) {} return s ? " STACK: " + s : ""; };
   try {
     await fetch("./manifest.webmanifest?t=" + Date.now());
     erg.push("1) Website (github.io): OK");
-  } catch (e) { erg.push("1) Website (github.io): FEHLER " + e.message); }
+  } catch (e) { erg.push("1) Website: FEHLER " + e.message + stackVon(e)); }
   try {
     const r = await fetch("https://api.github.com/rate_limit");
-    erg.push("2) api.github.com (ohne Token): OK, HTTP " + r.status);
-  } catch (e) { erg.push("2) api.github.com (ohne Token): FEHLER " + e.message); }
+    erg.push("2) api.github.com (ohne Token): HTTP " + r.status);
+  } catch (e) { erg.push("2) api ohne Token: FEHLER [" + (e.name || "?") + "] " + e.message + stackVon(e)); }
+  const url = API + "/contents/buchungen-" + new Date().getFullYear() + ".csv?ref=" + BRANCH;
+  const hdr = { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + getToken() };
   try {
-    const r = await fetch(API + "/contents/buchungen-" + new Date().getFullYear() + ".csv?ref=" + BRANCH, {
-      headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + getToken() }
-    });
-    erg.push("3) API mit Token: HTTP " + r.status + (r.ok ? " = OK!" : " = FEHLER (Token/Rechte?)"));
-  } catch (e) { erg.push("3) API mit Token: FEHLER " + e.message); }
+    const r = await fetch(url, { headers: hdr });
+    erg.push("3) Plain fetch: HTTP " + r.status + (r.ok ? " = OK" : " = FEHLER"));
+  } catch (e) { erg.push("3) Plain fetch: FEHLER [" + (e.name || "?") + "] " + e.message + stackVon(e)); }
+  try {
+    const r = await fetch(url, { method: "GET", headers: hdr, cache: "no-store", body: undefined });
+    erg.push("4) Plain fetch + cache:no-store: HTTP " + r.status + (r.ok ? " = OK" : " = FEHLER"));
+  } catch (e) { erg.push("4) + cache:no-store: FEHLER [" + (e.name || "?") + "] " + e.message + stackVon(e)); }
   try {
     const { zeilen } = await holeCSV(new Date().getFullYear());
-    erg.push("4) Statistik-Pfad (ghFetch, v1.6 mit Slash-Fix): OK, " + zeilen.length + " Zeilen geladen");
-  } catch (e) { erg.push("4) Statistik-Pfad (ghFetch): FEHLER [" + (e.name || "?") + "] " + e.message); }
-  const text = "🔍 " + erg.join("  ||  ");
+    erg.push("5) holeCSV/ghFetch komplett (" + APP_VERSION + "-Diagnose): OK, " + zeilen.length + " Zeilen geladen");
+  } catch (e) { erg.push("5) holeCSV/ghFetch: FEHLER [" + (e.name || "?") + "] " + e.message + stackVon(e)); }
+  const text = "🔍 " + APP_VERSION + ": " + erg.join("  ||  ");
   $("status").textContent = text;
   alert(text);
   return text;
+}
+
+async function appCacheZuruecksetzen() { // v1.7: haelt alte Versionen/Worker vom Geraet fern
+  try {
+    if ("caches" in window) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); }
+    if ("serviceWorker" in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.unregister())); }
+    $("status").textContent = "🧹 Cache & Service-Worker gelöscht – App startet neu …";
+    setTimeout(() => location.reload(), 600);
+  } catch (e) { $("status").textContent = "⚠️ Zurücksetzen fehlgeschlagen: " + e.message; }
 }
 
 async function tokenSpeichern() {
@@ -324,6 +341,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-token-del").addEventListener("click", tokenLoeschen);
   $("btn-refresh").addEventListener("click", async () => { $("status").textContent = "Lade Statistik …"; await refreshStats(); });
   $("btn-netztest").addEventListener("click", netzwerkTest);
+  $("btn-reset").addEventListener("click", appCacheZuruecksetzen);
+  $("app-version").textContent = APP_VERSION;
   $("betrag").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("name").focus(); });
   $("name").addEventListener("keydown", (ev) => { if (ev.key === "Enter") buchen(true); });
   window.addEventListener("online", () => syncButton());
